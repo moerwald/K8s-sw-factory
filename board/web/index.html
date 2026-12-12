@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software factory board</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f0f8);--soft:light-dark(#4a5d75,#9fb2c8);--sky:#4fb3e8;--skyink:#10223a;--org:#ff7a1a;--col:light-dark(#eef6fb,#12233a);--card:light-dark(#ffffff,#18304d);--line:light-dark(#d5e3ee,#2a4566);--bad:light-dark(#c8371e,#ff8a70);--ok:light-dark(#1d7a4a,#6fd49b)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:600;margin:0;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,.card:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+code{font:13px/1.4 ui-monospace,Consolas,Menlo,monospace;overflow-wrap:anywhere}
+.small{font-size:13px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{background:var(--sky);color:var(--skyink);padding:clamp(18px,3vw,32px) max(3vw,16px) 18px}
+.top .row{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:flex-end;justify-content:space-between;max-width:1800px;margin:0 auto}
+.top h1{font-size:clamp(30px,4vw,44px)}
+.top p{margin:6px 0 0;font-size:14px}
+.live{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.live i{width:9px;height:9px;border-radius:50%;background:#1d7a4a}
+.live.off i{background:var(--bad)}
+.paused{background:var(--skyink);color:#fff;border-radius:12px;padding:2px 10px;font-weight:600;margin-left:8px}
+.figs{display:flex;flex-wrap:wrap;gap:8px 28px}
+.fig b{display:block;font-size:clamp(26px,3vw,38px);line-height:1;font-weight:700}
+.fig span{font-size:13px}
+.fig.hot b{color:#fff;background:var(--org);padding:2px 10px;border-radius:8px}
+
+.rules{max-width:1800px;margin:16px auto 0;padding:0 max(2vw,16px)}
+.rules div{background:light-dark(#fdecea,#3a1a16);border:2px solid var(--bad);border-radius:12px;padding:12px 16px}
+.rules h2{font-size:17px;color:var(--bad);margin-bottom:6px}
+.rules ul{margin:0;padding-left:20px}
+main{max-width:1800px;margin:0 auto;padding:16px max(2vw,16px) 32px}
+.hello{background:var(--col);border-radius:12px;padding:28px;margin-bottom:12px}
+.hello h2{font-size:24px;margin-bottom:6px}
+.board{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px}
+.col{flex:0 0 232px;background:var(--col);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:460px}
+.col.needs{background:light-dark(#fff1e6,#3a2414)}
+.col h2{font-size:17px;display:flex;justify-content:space-between;align-items:baseline;padding:4px 4px 6px}
+.col h2 small{font-size:13px;font-weight:500;color:var(--soft)}
+.col h2 small.full{color:var(--org)}
+.col .who{font-size:13px;color:var(--soft);padding:0 4px 4px;margin-top:-6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;display:grid;gap:6px}
+.card.ask{border:2px solid var(--org)}
+.card.bad{border:2px solid var(--bad)}
+.card .hd{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--soft)}
+.card .tt{font-weight:600;line-height:1.3}
+.card .ft{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--soft)}
+.card .err{color:var(--bad);font-size:13px;font-weight:600}
+.st{font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--col);color:var(--ink)}
+.st.working{background:var(--sky);color:var(--skyink)}
+.st.blocked,.st.approval{background:var(--org);color:#fff}
+.g{font-size:12px;padding:0 6px;border-radius:6px;border:1px solid var(--line)}
+.g.y{color:var(--ok);border-color:var(--ok)}.g.n{color:var(--bad);border-color:var(--bad)}
+.imp{font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;justify-self:start}
+.imp.small{background:var(--col);color:var(--ink)}.imp.medium{background:var(--sky);color:var(--skyink)}.imp.high{background:var(--org);color:#fff}
+.empty{font-size:13px;color:var(--soft);padding:8px 4px}
+
+.ovl{position:fixed;inset:0;background:rgb(8 20 36 / .5);display:flex;justify-content:flex-end;z-index:9}
+.ovl[hidden]{display:none}
+.pane{background:var(--bg);width:min(620px,100%);height:100%;overflow-y:auto;padding:20px;display:grid;gap:16px;align-content:start}
+.pane .x{justify-self:end;min-height:44px;min-width:44px;border-radius:22px;border:1px solid var(--line);background:var(--card)}
+.pane h3{font-size:26px}
+.kv{display:grid;grid-template-columns:8em minmax(0,1fr);gap:6px 12px;font-size:15px;margin:0}
+.kv dt{color:var(--soft)}.kv dd{margin:0;overflow-wrap:anywhere}
+.text{white-space:pre-wrap;background:var(--col);border-radius:10px;padding:12px;font-size:14px;margin:0;overflow-wrap:anywhere}
+.rep{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+.rep .hd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--soft)}
+.rep .hd b{color:var(--ink)}
+.out{font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;background:var(--col)}
+.out.pass{background:var(--ok);color:#fff}.out.fail{background:var(--bad);color:#fff}.out.block,.out.ask{background:var(--org);color:#fff}
+.rep .text{background:none;padding:0}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row">
+    <div>
+      <h1>Software factory board</h1>
+      <p><span class="live off" id="live"><i></i><span>Connecting</span></span><span id="paused"></span></p>
+      <p class="small" style="color:var(--skyink)" id="root"></p>
+    </div>
+    <div class="figs" id="figs"></div>
+  </div>
+</header>
+
+<section class="rules" id="rules" hidden aria-live="polite"><div><h2>Rule breaks</h2><ul id="rulelist"></ul></div></section>
+
+<main>
+  <div id="hello" class="hello" hidden>
+    <h2>No cards yet</h2>
+    <div>The board shows the card files in the folder above. Talk to the orchestrator in Claude Code to start a feature. Decisions (approve, merged, send back, cancel) go through the orchestrator too: this board only reads.</div>
+  </div>
+  <div class="board" id="board" aria-label="Kanban board"></div>
+</main>
+
+<div class="ovl" id="ovl" hidden>
+  <div class="pane" role="dialog" aria-modal="true" aria-labelledby="dt">
+    <button class="x" id="close" type="button" aria-label="Close">✕</button>
+    <div class="small" id="did"></div>
+    <h3 id="dt"></h3>
+    <dl class="kv" id="dkv"></dl>
+    <h2 style="font-size:19px">Request and log</h2>
+    <pre class="text" id="dbody"></pre>
+    <h2 style="font-size:19px">Reports from the agents</h2>
+    <div id="dreps" style="display:grid;gap:10px"></div>
+  </div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const stName={waiting:'waiting',working:'working',blocked:'blocked',approval:'needs you',done:'done',cancelled:'cancelled'};
+let B={stages:[],cards:[],violations:[]},open=null;
+
+const api=async p=>{const r=await fetch(p);if(!r.ok)throw new Error('Error '+r.status);return r.json()};
+const load=async()=>{B=await api('/api/board');draw()};
+const gate=(n,v)=>'<span class="g'+(v===true?' y':v===false?' n':'')+'">'+esc(n)+(v===true?' ✓':v===false?' ✗':'')+'</span>';
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):'';
+
+const cardHtml=c=>{
+  const bad=B.violations.some(v=>v.card===c.id);
+  if(c.error)return '<div class="card bad" tabindex="0" role="button" data-id="'+esc(c.id)+'"><div class="hd"><span>'+esc(c.id)+'</span></div><div class="err">card.md cannot be read</div></div>';
+  const g=(c.gates&&typeof c.gates==='object')?c.gates:{};
+  return '<div class="card'+(bad?' bad':(c.state==='approval'||c.state==='blocked'?' ask':''))+'" tabindex="0" role="button" data-id="'+esc(c.id)+'">'
+   +'<div class="hd"><span>'+esc(c.id)+'</span><span class="st '+esc(c.state)+'">'+esc(stName[c.state]||c.state)+'</span></div>'
+   +'<div class="tt">'+esc(c.title)+'</div>'
+   +(c.impact?'<span class="imp '+esc(c.impact)+'" title="'+esc(c.impact_reason)+'">'+esc(cap(c.impact))+' impact'+(c.impact_final?'':' (estimate)')+'</span>':'')
+   +'<div class="ft"><code>'+esc(c.branch)+'</code>'+(Array.isArray(c.packages)?c.packages:[]).map(p=>'<span class="g">'+esc(p)+'</span>').join('')+'</div>'
+   +'<div class="ft">'+(c.agent?'<span>'+esc(c.agent)+'</span>':'')+(c.tries>1||c.column==='testing'?'<span>try '+esc(c.tries)+' of 3</span>':'')+Object.keys(g).map(k=>gate(k,g[k])).join('')+'</div>'
+   +(c.state==='approval'?'<div class="ft" style="color:var(--org);font-weight:600">'+(c.column==='promote'?'Merge, then tell the orchestrator':'Approve in Claude Code')+'</div>':'')
+   +'</div>';
+};
+const draw=()=>{
+  $('root').textContent='Cards folder: '+B.root+(B.exists?'':'  (does not exist yet)');
+  $('paused').innerHTML=B.paused?'<span class="paused">PAUSED</span>':'';
+  $('hello').hidden=B.cards.length>0;
+  $('board').innerHTML=B.stages.map(s=>{
+    const list=B.cards.filter(c=>c.column===s.k||(s.k==='needs'&&c.error));
+    const w=list.filter(c=>c.state==='working').length;
+    return '<div class="col'+(s.k==='needs'?' needs':'')+'"><h2>'+esc(s.n)+(s.wip?' <small class="'+(w>s.wip?'full':'')+'">'+w+' of '+s.wip+' working</small>':' <small>'+list.length+'</small>')+'</h2><div class="who">'+esc(s.who)+'</div>'+(list.map(cardHtml).join('')||'<div class="empty">No cards</div>')+'</div>';
+  }).join('');
+  const C=B.cards,flight=C.filter(c=>!['done','backlog'].includes(c.column)).length,work=C.filter(c=>c.state==='working').length,ask=C.filter(c=>c.state==='approval'||c.state==='blocked').length,done=C.filter(c=>c.state==='done').length;
+  $('figs').innerHTML='<div class="fig"><b>'+flight+'</b><span>features in flight</span></div><div class="fig"><b>'+work+'</b><span>agents working</span></div><div class="fig'+(ask?' hot':'')+'"><b>'+ask+'</b><span>need you</span></div><div class="fig"><b>'+done+'</b><span>shipped</span></div>';
+  $('rules').hidden=!B.violations.length;
+  $('rulelist').innerHTML=B.violations.map(v=>'<li>'+(v.card?'<b>'+esc(v.card)+'</b>: ':'')+esc(v.text)+'</li>').join('');
+  if(open)detail(open,false);
+};
+const detail=async(id,first=true)=>{
+  let c;try{c=await api('/api/cards/'+encodeURIComponent(id))}catch(e){return}
+  open=c.id;
+  $('did').textContent=c.id+' · '+((B.stages.find(s=>s.k===c.column)||{}).n||c.column||'');
+  $('dt').textContent=c.title||c.id;
+  const g=(c.gates&&typeof c.gates==='object')?c.gates:{};
+  const kv=c.error?[['Error',c.error],['File',c.folder+'/card.md']]:[['State',stName[c.state]||c.state],['Agent',c.agent||'nobody'],['Impact',c.impact?(c.impact+(c.impact_final?' (final)':' (estimate)')+': '+(c.impact_reason||'')):'not rated yet'],['Packages',(Array.isArray(c.packages)?c.packages:[]).join(', ')||'none named'],['Branch',c.branch],['Worktree',c.worktree],['Tries',(c.tries||1)+' of 3'],['Gates',Object.keys(g).map(k=>k+' '+(g[k]===true?'passed':g[k]===false?'failed':'not run')).join(', ')||'none yet'],['Folder',c.folder]];
+  $('dkv').innerHTML=kv.map(r=>'<dt>'+esc(r[0])+'</dt><dd>'+esc(r[1])+'</dd>').join('');
+  $('dbody').textContent=c.body||'';
+  $('dreps').innerHTML=(c.reports||[]).slice().reverse().map(r=>{const m=r.meta||{},rg=(m.gates&&typeof m.gates==='object')?m.gates:{};return '<div class="rep"><div class="hd"><b>'+esc(m.role||'?')+'</b><span class="out '+esc(String(m.outcome||'').toLowerCase())+'">'+esc(m.outcome||'')+'</span><span>'+esc(m.time||'')+'</span><span>'+esc(r.file)+'</span>'+Object.keys(rg).map(k=>gate(k,rg[k])).join('')+'</div>'+(r.error?'<div class="err" style="color:var(--bad)">Cannot read: '+esc(r.error)+'</div>':'')+'<pre class="text">'+esc(r.body)+'</pre></div>'}).join('')||'<div class="small">No reports yet.</div>';
+  if(first){$('ovl').hidden=false;$('close').focus()}
+};
+const closeD=()=>{$('ovl').hidden=true;open=null};
+$('board').addEventListener('click',e=>{const c=e.target.closest('.card');if(c)detail(c.dataset.id)});
+$('board').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('card')){e.preventDefault();detail(e.target.dataset.id)}});
+$('close').addEventListener('click',closeD);
+$('ovl').addEventListener('click',e=>{if(e.target===$('ovl'))closeD()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('ovl').hidden)closeD()});
+const setLive=on=>{$('live').classList.toggle('off',!on);$('live').lastElementChild.textContent=on?'Live':'Reconnecting'};
+const es=new EventSource('/api/stream');
+es.addEventListener('change',()=>load().catch(()=>{}));
+es.onopen=()=>{setLive(true);load().catch(()=>{})};
+es.onerror=()=>setLive(false);
+load().catch(()=>setLive(false));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Run ONE command against ONE factory test cluster, safely.
+#
+#   bash .factory/bin/on-cluster <single|multi> [--ns <namespace>] [--forward <svc/name:port>] <tool> [args...]
+#
+# tool: kubectl (read-only subcommands), helm (read-only), zarf (package deploy/remove/list/inspect), pwsh, k6, curl
+#
+# - Picks the kubeconfig and context for the profile from the environment
+#   (FACTORY_KUBECONFIG_SINGLE / FACTORY_CONTEXT_SINGLE, FACTORY_KUBECONFIG_MULTI / FACTORY_CONTEXT_MULTI,
+#   set in .claude/settings.json) and refuses to run if the context name does not match.
+# - Refuses everything that is not on the allow-list below (no zarf init/destroy, no kubectl delete/apply,
+#   no helm install/upgrade/uninstall).
+# - --ns sets FACTORY_NAMESPACE for the command (Pester cluster tests read it).
+# - --forward starts a kubectl port-forward to the service, sets BASE_URL for the command,
+#   replaces the text {BASE_URL} in its arguments, and stops the port-forward afterwards.
+#   Use it for k6 and for health checks with curl.
+set -u
+
+die() { echo "on-cluster: $*" >&2; exit 3; }
+
+[ $# -ge 2 ] || die "usage: on-cluster <single|multi> [--ns <namespace>] [--forward <svc/name:port>] <tool> [args...]"
+
+profile="$1"; shift
+case "$profile" in
+  single) cfg="${FACTORY_KUBECONFIG_SINGLE:-}"; ctx="${FACTORY_CONTEXT_SINGLE:-}"; cfgvar=FACTORY_KUBECONFIG_SINGLE; ctxvar=FACTORY_CONTEXT_SINGLE ;;
+  multi)  cfg="${FACTORY_KUBECONFIG_MULTI:-}";  ctx="${FACTORY_CONTEXT_MULTI:-}";  cfgvar=FACTORY_KUBECONFIG_MULTI;  ctxvar=FACTORY_CONTEXT_MULTI ;;
+  *) die "profile must be 'single' or 'multi', not '$profile'" ;;
+esac
+[ -n "$cfg" ] || die "$cfgvar is not set (see FACTORY.md, settings)"
+[ -f "$cfg" ] || die "kubeconfig file not found: $cfg ($cfgvar)"
+[ -n "$ctx" ] || die "$ctxvar is not set (see FACTORY.md, settings)"
+
+ns=""; forward=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --ns) [ $# -ge 2 ] || die "--ns needs a namespace"; ns="$2"; shift 2 ;;
+    --forward) [ $# -ge 2 ] || die "--forward needs svc/name:port"; forward="$2"; shift 2 ;;
+    *) break ;;
+  esac
+done
+[ $# -ge 1 ] || die "no tool given"
+tool="$1"; shift
+
+export KUBECONFIG="$cfg"
+now="$(kubectl config current-context 2>/dev/null)"
+[ "$now" = "$ctx" ] || die "context is '$now', expected '$ctx'. This is not the $profile test cluster: nothing was run."
+
+a1="${1:-}"; a2="${2:-}"
+case "$tool" in
+  kubectl)
+    case "$a1" in
+      get|describe|logs|wait|top|version|port-forward|explain|api-resources) ;;
+      rollout) [ "$a2" = "status" ] || die "only 'kubectl rollout status' is allowed" ;;
+      config)  [ "$a2" = "current-context" ] || die "only 'kubectl config current-context' is allowed" ;;
+      auth)    [ "$a2" = "can-i" ] || die "only 'kubectl auth can-i' is allowed" ;;
+      *) die "'kubectl $a1' is not allowed through the factory (put the subcommand first, flags after it)" ;;
+    esac ;;
+  helm)
+    case "$a1" in list|status|get|history) ;; *) die "'helm $a1' is not allowed: Zarf installs charts" ;; esac ;;
+  zarf)
+    case "$a1 $a2" in
+      "package deploy"|"package remove"|"package list"|"package inspect") ;;
+      *) die "'zarf $a1 $a2' is not allowed through the factory" ;;
+    esac ;;
+  pwsh|k6) ;;
+  curl) [ -n "$forward" ] || die "curl is only allowed with --forward (to reach a service in the cluster)" ;;
+  *) die "tool must be kubectl, helm, zarf, pwsh, k6 or curl, not '$tool'" ;;
+esac
+
+[ -n "$ns" ] && export FACTORY_NAMESPACE="$ns"
+
+if [ -z "$forward" ]; then
+  exec "$tool" "$@"
+fi
+
+# --forward: port-forward, run the tool with BASE_URL, stop the port-forward
+target="${forward%:*}"; rport="${forward##*:}"
+[ "$target" != "$forward" ] && [ -n "$rport" ] || die "--forward must look like svc/name:port"
+lport=$(( 20000 + RANDOM % 20000 ))
+pfargs=(port-forward "$target" "$lport:$rport")
+[ -n "$ns" ] && pfargs+=(-n "$ns")
+kubectl "${pfargs[@]}" >/dev/null 2>&1 &
+pf=$!
+trap 'kill $pf 2>/dev/null' EXIT
+ready=""
+for _ in $(seq 1 30); do
+  if (exec 3<>"/dev/tcp/127.0.0.1/$lport") 2>/dev/null; then ready=1; break; fi
+  kill -0 "$pf" 2>/dev/null || break
+  sleep 0.5
+done
+[ -n "$ready" ] || die "port-forward to $forward did not start"
+export BASE_URL="http://127.0.0.1:$lport"
+args=()
+for a in "$@"; do args+=("${a//\{BASE_URL\}/$BASE_URL}"); done
+"$tool" "${args[@]}"
+rc=$?
+exit $rc
