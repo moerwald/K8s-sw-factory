@@ -28,3 +28,7 @@ A card that fails 3 times, or that an agent blocks, waits in "Needs you".
 ## Status
 
 Designed and packaged; the board and the cluster helper are tested. The agents have not run against a real cluster yet: the next step is one pilot card, run in the foreground.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
